@@ -8,8 +8,8 @@ menu bar. It fetches Finnhub's `/quote` endpoint with `curl`, parses the JSON wi
 
 | Variable | Default | Effect |
 |---|---|---|
-| `SYMBOL` | `AAPL` | Ticker symbol requested from Finnhub. Uppercase exchange symbols (`MSFT`, `SPY`, `BRK.B`). |
-| `FINNHUB_TOKEN` | `REPLACE_WITH_YOUR_FINNHUB_TOKEN` | Finnhub API key. If unset or left as the placeholder, the plugin renders `N/A` and a hint instead of calling the API. |
+| `SYMBOLS` | `AAPL` | One ticker symbol or a comma-separated list (`AAPL,MSFT,SPY`). Whitespace is stripped and symbols are uppercased. One menu-bar line per symbol; SwiftBar cycles through them. |
+| `FINNHUB_TOKEN` | `REPLACE_WITH_YOUR_FINNHUB_TOKEN` | Finnhub API key. If unset or left as the placeholder, the plugin renders `N/A` and a hint (with a setup-guide link) instead of calling the API. |
 
 SwiftBar runs plugins under launchd, so shell exports are not visible to the plugin.
 See [How to configure](howto-configure.md#set-your-finnhub-token) for the two ways
@@ -32,7 +32,8 @@ that actually work.
 
 ## Menu bar output
 
-Line 1 (the menu bar text): `SYMBOL: $<price> <UP|DOWN> | color=<green|red|gray>`
+One line per configured symbol before the `---` separator (SwiftBar cycles the
+menu bar through them): `SYMBOL: $<price> <UP|DOWN> | color=<green|red|gray>`
 
 | Condition | Color | Indicator |
 |---|---|---|
@@ -40,21 +41,24 @@ Line 1 (the menu bar text): `SYMBOL: $<price> <UP|DOWN> | color=<green|red|gray>
 | `c < pc` | `red` | `DOWN` |
 | `c == pc` | `gray` | (none) |
 
-Dropdown lines (after `---`): previous close, delta and percent (colored the same as
-line 1), the saved-response path, and the data source.
+Dropdown lines (after `---`): one summary line per symbol (price, indicator,
+previous close, delta and percent, colored like its menu-bar line), the
+saved-responses path pattern, the data source, and a Setup guide link.
 
 ## Error states
 
-All errors are fail-soft: the menu bar shows `SYMBOL: N/A` in gray and the dropdown
-explains why. The plugin never exits non-zero (SwiftBar would otherwise show its own
-error icon).
+All errors are fail-soft and **per-symbol**: a failing symbol shows `N/A` in
+gray while other symbols keep updating, and the dropdown explains why. The
+plugin never exits non-zero (SwiftBar would otherwise show its own error icon).
 
 | State | Dropdown message |
 |---|---|
-| Token unset/placeholder | `Missing FINNHUB token. Set FINNHUB_TOKEN in your environment.` |
-| Empty response body | `Empty response body. See /tmp/finnhub_quote_<SYMBOL>.json` |
-| Response contains `"error"` | First 200 chars of the response (e.g. Finnhub's `Invalid API key`) |
-| `c`/`pc` not parseable as numbers | `Could not parse c/pc. Raw: <first 160 chars>...` |
+| Token unset/placeholder | `Missing Finnhub token. Edit the token= line in this file.` + env-var caveat + setup-guide link |
+| Empty response body | `<SYMBOL>: empty response. See /tmp/finnhub_quote_<SYMBOL>.json` |
+| Response contains `"error"` | `<SYMBOL>:` + first 200 chars of the response (e.g. Finnhub's `Invalid API key`) |
+| `c`/`pc` not parseable as numbers | `<SYMBOL>: could not parse c/pc. Raw: <first 120 chars>...` |
+| All-zero quote (`c=0` and `pc=0`) | `<SYMBOL>: no quote data (unknown or delisted symbol?)` — Finnhub returns zeros for unknown symbols; shown as N/A, never as `$0.00` |
+| Empty symbol list | `No symbols configured. Edit the symbols= line in this file.` |
 
 ## Refresh interval
 

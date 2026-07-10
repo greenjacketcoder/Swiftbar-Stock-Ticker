@@ -34,17 +34,26 @@ Then quit and reopen SwiftBar so it picks up the new launchd environment.
 **Verification:** the menu bar shows a price within one refresh (30s). If it shows
 `N/A`, click it — the dropdown states which error occurred.
 
-## Change the ticker symbol
+## Change or add ticker symbols
 
-Edit the `symbol=` line the same way (Option 1 above):
+Edit the `symbols=` line the same way (Option 1 above) — it takes one symbol or
+a comma-separated list:
 
 ```bash
-symbol="${SYMBOL:-MSFT}"
+symbols="${SYMBOLS:-MSFT}"           # single
+symbols="${SYMBOLS:-AAPL,MSFT,SPY}"  # multiple
 ```
 
-Or set it via launchd: `launchctl setenv SYMBOL MSFT` and restart SwiftBar.
+Or set it via launchd: `launchctl setenv SYMBOLS "AAPL,MSFT,SPY"` and restart
+SwiftBar.
 
-**Verification:** menu bar text starts with the new symbol.
+With multiple symbols, the **menu bar cycles** through one line per symbol and
+the dropdown lists them all. Failures stay per-symbol — a bad ticker shows
+`N/A` while the others keep updating. Rate-limit math: each symbol is one API
+call per refresh; Finnhub's free tier allows 60 calls/min, so even 10 symbols
+at 30s (20 calls/min) is comfortably inside it.
+
+**Verification:** each configured symbol appears in the dropdown within one refresh.
 
 ## Change the refresh interval
 
@@ -57,23 +66,32 @@ mv stock.30s.sh stock.5m.sh
 
 `30s`, `1m`, `5m`, `1h`, `1d` are all valid units.
 
-**Verification:** SwiftBar reloads the plugin list automatically; the dropdown's
-"Saved response" timestamp (check with `ls -l /tmp/finnhub_quote_*.json`) updates
+**Verification:** SwiftBar reloads the plugin list automatically; the saved
+response files' modification times (`ls -l /tmp/finnhub_quote_*.json`) update
 at the new cadence.
 
-## Show more than one ticker
+## Show tickers as separate menu bar items
 
-Install one copy of the script per symbol, each with its own name and edited
-default:
+The `symbols=` list (above) shows multiple tickers in **one** cycling menu bar
+item. If you instead want each ticker as its **own** simultaneous menu bar
+item (or different refresh rates per ticker), install one copy of the script
+per symbol:
 
 ```bash
 cd "$HOME/Library/Application Support/SwiftBar/Plugins"
-cp stock.30s.sh stock-spy.30s.sh
-# then edit stock-spy.30s.sh: symbol="${SYMBOL:-SPY}"
+cp stock.30s.sh stock-spy.5m.sh
+# then edit stock-spy.5m.sh: symbols="${SYMBOLS:-SPY}"
 ```
 
-Each copy is an independent menu bar item. (A single `SYMBOL` env var can't drive
-two tickers — the per-copy edit is the supported way.)
+Each copy is an independent menu bar item with its own refresh interval.
+
+## Upgrading
+
+Re-running the install `curl` **overwrites the installed file — including the
+`token=` and `symbols=` lines you edited.** After any upgrade, re-add your key
+and symbols (or use the `launchctl setenv` route above, which survives
+reinstalls but resets on reboot). Check [CHANGELOG.md](../CHANGELOG.md) for
+what changed between versions.
 
 ## Switch the data source
 
