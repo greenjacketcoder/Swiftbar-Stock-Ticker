@@ -16,7 +16,7 @@ About five minutes, nothing to install except SwiftBar.
 
 ```bash
 mkdir -p "$HOME/Library/Application Support/SwiftBar/Plugins"
-curl -fsSL https://raw.githubusercontent.com/greenjacketcoder/Swift-Bar-Stock-Ticker/main/plugin.sh \
+curl -fsSL https://raw.githubusercontent.com/greenjacketcoder/Swiftbar-Stock-Ticker/main/plugin.sh \
   -o "$HOME/Library/Application Support/SwiftBar/Plugins/stock.30s.sh"
 chmod +x "$HOME/Library/Application Support/SwiftBar/Plugins/stock.30s.sh"
 open -a SwiftBar

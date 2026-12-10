@@ -1,8 +1,9 @@
 # Plugin Reference
 
-`plugin.sh` is a single-file SwiftBar plugin that shows one stock quote in the macOS
-menu bar. It fetches Finnhub's `/quote` endpoint with `curl`, parses the JSON with
-`grep`/`sed`/`awk` (no `jq`), and prints SwiftBar-formatted lines. It always exits `0`.
+`plugin.sh` is a single-file SwiftBar plugin that shows one or more stock quotes in the macOS
+menu bar. It fetches Finnhub's `/quote` endpoint with `curl` (all symbols at the same
+time, 8-second timeout each), parses the JSON with Bash regexes and one `awk` call
+per symbol (no `jq`), and prints SwiftBar-formatted lines. It always exits `0`.
 
 ## Environment variables
 
@@ -28,7 +29,8 @@ that actually work.
 | `dp` | Change percent | Computed as `(c - pc) / pc * 100` (`0` when `pc` is `0`) |
 
 - The raw response is saved to `/tmp/finnhub_quote_<SYMBOL>.json` on every refresh,
-  for debugging. The dropdown shows this path.
+  for debugging. The dropdown shows this path. The previous file is deleted before
+  each fetch, so a failed fetch never shows the last price as current.
 
 ## Menu bar output
 
@@ -54,7 +56,7 @@ plugin never exits non-zero (SwiftBar would otherwise show its own error icon).
 | State | Dropdown message |
 |---|---|
 | Token unset/placeholder | `Missing Finnhub token. Edit the token= line in this file.` + env-var caveat + setup-guide link |
-| Empty response body | `<SYMBOL>: empty response. See /tmp/finnhub_quote_<SYMBOL>.json` |
+| No response (network down, or no answer in 8 seconds) | `<SYMBOL>: empty response (network down or timed out)` |
 | Response contains `"error"` | `<SYMBOL>:` + first 200 chars of the response (e.g. Finnhub's `Invalid API key`) |
 | `c`/`pc` not parseable as numbers | `<SYMBOL>: could not parse c/pc. Raw: <first 120 chars>...` |
 | All-zero quote (`c=0` and `pc=0`) | `<SYMBOL>: no quote data (unknown or delisted symbol?)` — Finnhub returns zeros for unknown symbols; shown as N/A, never as `$0.00` |
@@ -70,7 +72,7 @@ filename wins.
 
 ## Dependencies
 
-macOS built-ins only: `bash`, `curl`, `grep`, `sed`, `awk`. Nothing to install
+macOS built-ins only: `bash`, `curl`, `tr`, `awk`. Nothing to install
 beyond [SwiftBar](https://github.com/swiftbar/SwiftBar) itself.
 
 ## Related

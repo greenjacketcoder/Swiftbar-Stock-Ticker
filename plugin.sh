@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2025 greenjacketcoder
 # <xbar.title>Finnhub Stock Ticker (Multi-Symbol, No Extras)</xbar.title>
-# <xbar.version>v1.3</xbar.version>
+# <xbar.version>v1.4</xbar.version>
 # <xbar.author>greenjacketcoder</xbar.author>
 # <xbar.desc>One or more tickers, green if c > pc, red if c < pc. Finnhub /quote. ASCII-only output.</xbar.desc>
 # <xbar.refreshTime>30s</xbar.refreshTime>
@@ -12,7 +12,7 @@
 symbols="${SYMBOLS:-AAPL}"
 token="${FINNHUB_TOKEN:-REPLACE_WITH_YOUR_FINNHUB_TOKEN}"
 
-docs_url="https://github.com/greenjacketcoder/Swift-Bar-Stock-Ticker/blob/main/docs/howto-configure.md"
+docs_url="https://github.com/greenjacketcoder/Swiftbar-Stock-Ticker/blob/main/docs/howto-configure.md"
 
 if [[ -z "$token" || "$token" == "REPLACE_WITH_YOUR_FINNHUB_TOKEN" ]]; then
   echo "${symbols%%,*}: N/A | color=gray"
@@ -23,71 +23,78 @@ if [[ -z "$token" || "$token" == "REPLACE_WITH_YOUR_FINNHUB_TOKEN" ]]; then
   exit 0
 fi
 
-num_re='^-?[0-9]+([.][0-9]+)?$'
+# Normalize once: strip whitespace, uppercase.
+symbols="$(printf '%s' "$symbols" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+IFS=',' read -ra sym_list <<< "$symbols"
+
+# Fetch every symbol at the same time: the network round-trip is nearly all of
+# a refresh. The old response is deleted first so a failed fetch shows N/A, not
+# the last price. --max-time keeps a dead network from hanging the menu bar.
+for symbol in "${sym_list[@]}"; do
+  [[ -z "$symbol" ]] && continue
+  resp_body="/tmp/finnhub_quote_${symbol}.json"
+  rm -f "$resp_body"
+  curl -sS --max-time 8 -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X) SwiftBar-Finnhub-Simple/1.4' \
+    "https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${token}" -o "$resp_body" 2>/dev/null &
+done
+wait
+
+num='-?[0-9]+([.][0-9]+)?'
+c_re="\"c\":($num)"; pc_re="\"pc\":($num)"; d_re="\"d\":($num)"; dp_re="\"dp\":($num)"
 bar_lines=()
 detail_lines=()
 
-IFS=',' read -ra sym_list <<< "$symbols"
 for symbol in "${sym_list[@]}"; do
-  symbol="$(printf '%s' "$symbol" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
   [[ -z "$symbol" ]] && continue
-
-  url="https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${token}"
   resp_body="/tmp/finnhub_quote_${symbol}.json"
-
-  curl -sS -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X) SwiftBar-Finnhub-Simple/1.3' "$url" -o "$resp_body" 2>/dev/null || true
 
   if [[ ! -s "$resp_body" ]]; then
     bar_lines+=("${symbol}: N/A | color=gray")
-    detail_lines+=("${symbol}: empty response. See ${resp_body} | color=gray")
+    detail_lines+=("${symbol}: empty response (network down or timed out) | color=gray")
     continue
   fi
 
-  if grep -q '"error"' "$resp_body"; then
-    err="$(tr -d '\n' < "$resp_body" | cut -c1-200)"
+  body="$(<"$resp_body")"
+  body="${body//$'\n'/}"
+
+  if [[ "$body" == *'"error"'* ]]; then
     bar_lines+=("${symbol}: N/A | color=gray")
-    detail_lines+=("${symbol}: ${err} | color=gray")
+    detail_lines+=("${symbol}: ${body:0:200} | color=gray")
     continue
   fi
 
-  c_val="$(grep -oE '\"c\":[+-]?[0-9]+(\.[0-9]+)?' "$resp_body" | head -n1 | sed 's/.*://')"
-  pc_val="$(grep -oE '\"pc\":[+-]?[0-9]+(\.[0-9]+)?' "$resp_body" | head -n1 | sed 's/.*://')"
-  d_val="$(grep -oE '\"d\":[+-]?[0-9]+(\.[0-9]+)?' "$resp_body" | head -n1 | sed 's/.*://')"
-  dp_val="$(grep -oE '\"dp\":[+-]?[0-9]+(\.[0-9]+)?' "$resp_body" | head -n1 | sed 's/.*://')"
+  c_val=""; pc_val=""; d_val=""; dp_val=""
+  [[ "$body" =~ $c_re ]] && c_val="${BASH_REMATCH[1]}"
+  [[ "$body" =~ $pc_re ]] && pc_val="${BASH_REMATCH[1]}"
+  [[ "$body" =~ $d_re ]] && d_val="${BASH_REMATCH[1]}"
+  [[ "$body" =~ $dp_re ]] && dp_val="${BASH_REMATCH[1]}"
 
-  if ! [[ "$c_val" =~ $num_re && "$pc_val" =~ $num_re ]]; then
+  if [[ -z "$c_val" || -z "$pc_val" ]]; then
     bar_lines+=("${symbol}: N/A | color=gray")
-    detail_lines+=("${symbol}: could not parse c/pc. Raw: $(tr -d '\n' < "$resp_body" | cut -c1-120)... | color=gray")
+    detail_lines+=("${symbol}: could not parse c/pc. Raw: ${body:0:120}... | color=gray")
     continue
   fi
 
-  # Finnhub returns an all-zero quote for unknown/delisted symbols. That is
-  # "no data", not a $0.00 price -- never show it as one.
-  if awk -v c="$c_val" -v pc="$pc_val" 'BEGIN{ exit !(c == 0 && pc == 0) }'; then
+  # One awk call does all the float work: missing d/dp are computed, and an
+  # all-zero quote (Finnhub's answer for an unknown or delisted symbol) is
+  # reported as "nodata" -- never as a $0.00 price.
+  read -r c_txt pc_txt d_txt dp_txt color indicator <<< "$(awk -v c="$c_val" -v pc="$pc_val" -v d="$d_val" -v dp="$dp_val" 'BEGIN{
+    if (c == 0 && pc == 0) { print "nodata"; exit }
+    if (d == "") d = c - pc
+    if (dp == "") dp = (pc == 0) ? 0 : (c - pc) / pc * 100
+    color = "gray"; ind = ""
+    if (c > pc) { color = "green"; ind = "UP" } else if (c < pc) { color = "red"; ind = "DOWN" }
+    printf("$%.2f $%.2f %+.2f %+.2f%% %s %s\n", c, pc, d, dp, color, ind)
+  }')"
+
+  if [[ "$c_txt" == "nodata" ]]; then
     bar_lines+=("${symbol}: N/A | color=gray")
     detail_lines+=("${symbol}: no quote data (unknown or delisted symbol?) | color=gray")
     continue
   fi
 
-  if ! [[ "$d_val" =~ $num_re ]]; then
-    d_val="$(awk -v c="$c_val" -v pc="$pc_val" 'BEGIN{printf("%.6f", c - pc)}')"
-  fi
-  if ! [[ "$dp_val" =~ $num_re ]]; then
-    dp_val="$(awk -v c="$c_val" -v pc="$pc_val" 'BEGIN{ if (pc==0) printf("0"); else printf("%.6f", (c - pc)/pc*100) }')"
-  fi
-
-  c_txt="$(awk -v x="$c_val" 'BEGIN{printf("$%.2f", x)}')"
-  pc_txt="$(awk -v x="$pc_val" 'BEGIN{printf("$%.2f", x)}')"
-  d_txt="$(awk -v x="$d_val" 'BEGIN{printf("%+.2f", x)}')"
-  dp_txt="$(awk -v x="$dp_val" 'BEGIN{printf("%+.2f%%", x)}')"
-
-  cmp="$(awk -v c="$c_val" -v pc="$pc_val" 'BEGIN{print (c>pc)?1:((c<pc)?-1:0)}')"
-  color="gray"; indicator=""
-  if [[ "$cmp" == "1" ]]; then color="green"; indicator="UP"; fi
-  if [[ "$cmp" == "-1" ]]; then color="red"; indicator="DOWN"; fi
-
-  bar_lines+=("${symbol}: ${c_txt} ${indicator} | color=${color}")
-  detail_lines+=("${symbol}  ${c_txt} ${indicator}  prev ${pc_txt}  ${d_txt} (${dp_txt}) | color=${color}")
+  bar_lines+=("${symbol}: ${c_txt}${indicator:+ $indicator} | color=${color}")
+  detail_lines+=("${symbol}  ${c_txt}${indicator:+ $indicator}  prev ${pc_txt}  ${d_txt} (${dp_txt}) | color=${color}")
 done
 
 # Fail-soft even on a fully empty symbol list.

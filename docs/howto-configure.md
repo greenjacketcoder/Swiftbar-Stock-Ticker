@@ -98,8 +98,8 @@ what changed between versions.
 Any quote API works if you can regex four numbers out of it. In your installed
 copy, change:
 
-1. The `url=` line to your provider's quote endpoint.
-2. The four field regexes (`plugin.sh:40-43`) — replace `"c"`, `"pc"`, `"d"`,
+1. The URL on the `curl` line to your provider's quote endpoint.
+2. The four field patterns (the `c_re=` line) — replace `"c"`, `"pc"`, `"d"`,
    `"dp"` with your provider's field names for current price, previous close,
    change, and change percent. `d`/`dp` are optional; the script computes them
    from `c` and `pc` when absent.
@@ -113,7 +113,7 @@ first line should show a real price.
 |---|---|
 | `N/A` + "Missing FINNHUB token" | Token never reached the plugin — see [Set your Finnhub token](#set-your-finnhub-token); remember shell exports don't work. |
 | `N/A` + "Invalid API key" (in dropdown) | The token reached the plugin but Finnhub rejected it — re-copy the key from finnhub.io/dashboard. |
-| `N/A` + "Empty response body" | No network, or Finnhub unreachable — `cat /tmp/finnhub_quote_<SYMBOL>.json` to inspect. |
+| `N/A` + "empty response" | No network, or Finnhub did not answer within 8 seconds. It clears on the next refresh once the network is back. |
 | `N/A` + "Could not parse c/pc" | Response shape changed or symbol is invalid — the dropdown shows the raw payload's first 160 chars. |
 | Nothing in the menu bar at all | File isn't executable (`chmod +x`) or isn't in the SwiftBar plugin folder. |
 

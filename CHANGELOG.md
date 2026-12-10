@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.4 — 2026-12-10
+
+- **Faster refresh.** All symbols are fetched at the same time, so a refresh
+  takes about as long as one request instead of one request per symbol.
+  Parsing now uses Bash regexes and one `awk` call per symbol (was about 20
+  short-lived processes per symbol).
+- **8-second timeout per request.** A dead network can no longer hang the
+  menu bar item.
+- **No stale prices.** The saved response is deleted before each fetch.
+  Before, a failed fetch re-read the previous response and showed the old
+  price as current.
+- Added `test.sh`, a self-check that runs the plugin against a fake `curl`.
+- Repository renamed to `Swiftbar-Stock-Ticker`. Old links redirect.
+
 ## v1.3 — 2026-07-10
 
 - **Multi-symbol support.** Set `SYMBOLS="AAPL,MSFT,SPY"` (or edit the
