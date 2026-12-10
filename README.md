@@ -114,7 +114,3 @@ troubleshooting table.
 
 `./test.sh` runs `plugin.sh` against a fake `curl` and checks every output
 state. It needs no network and no API key.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
