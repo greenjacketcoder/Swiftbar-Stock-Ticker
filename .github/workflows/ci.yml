@@ -1,0 +1,19 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # macOS so the plugin runs under the same /bin/bash 3.2 that SwiftBar uses.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: /bin/bash --version | head -n1
+      - run: /bin/bash -n plugin.sh
+      - run: ./test.sh

@@ -6,6 +6,7 @@
 
 One Bash file. Nothing else to install.
 
+[![checks](https://github.com/greenjacketcoder/Swiftbar-Stock-Ticker/actions/workflows/ci.yml/badge.svg)](https://github.com/greenjacketcoder/Swiftbar-Stock-Ticker/actions/workflows/ci.yml)
 ![Bash](https://img.shields.io/badge/Bash-single_file-1a7f37)
 ![macOS](https://img.shields.io/badge/macOS-SwiftBar_plugin-1a7f37)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-1a7f37)

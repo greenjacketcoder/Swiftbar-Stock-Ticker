@@ -23,7 +23,7 @@ STUB
 chmod +x "$stub/curl"
 
 echo '{"c":999,"pc":1}' > /tmp/finnhub_quote_OFFLINE.json   # stale file from an earlier refresh
-out="$(PATH="$stub:$PATH" FINNHUB_TOKEN=x SYMBOLS=" up, down,FLAT,zero,ERR,offline," bash "$plugin")"
+out="$(PATH="$stub:$PATH" FINNHUB_TOKEN=x SYMBOLS=" up, down,FLAT,zero,ERR,offline," /bin/bash "$plugin")"
 
 fail=0
 expect() { grep -qxF -- "$1" <<< "$out" || { echo "MISSING: $1"; fail=1; }; }
@@ -36,5 +36,5 @@ expect 'ZERO: N/A | color=gray'
 expect 'ZERO: no quote data (unknown or delisted symbol?) | color=gray'
 expect 'ERR: {"error":"Invalid API key"} | color=gray'
 expect 'OFFLINE: N/A | color=gray'
-[[ "$(PATH="$stub:$PATH" FINNHUB_TOKEN= SYMBOLS=UP bash "$plugin" | head -n1)" == 'UP: N/A | color=gray' ]] || { echo "MISSING: no-token N/A"; fail=1; }
+[[ "$(PATH="$stub:$PATH" FINNHUB_TOKEN= SYMBOLS=UP /bin/bash "$plugin" | head -n1)" == 'UP: N/A | color=gray' ]] || { echo "MISSING: no-token N/A"; fail=1; }
 [[ $fail -eq 0 ]] && echo "ok" || { echo "--- output ---"; echo "$out"; exit 1; }
